@@ -11,10 +11,14 @@
   <link rel="stylesheet" href="vendor/katex/katex.min.css">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="reader.css">
+  <link rel="stylesheet" href="personal-notes.css">
   <script src="data.js" defer></script>
   <script src="vendor/katex/katex.min.js" defer></script>
   <script src="vendor/katex/auto-render.min.js" defer></script>
   <script src="math-renderer.js" defer></script>
+  <script src="vendor/markdown-it/markdown-it.min.js" defer></script>
+  <script src="personal-notes-store.js" defer></script>
+  <script src="personal-notes.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body data-reading-mode="online">
@@ -104,7 +108,14 @@
       </ol>
       <p class="reading-mode-note">每次重新打开离线阅读器，选择一次题图资料包即可。</p>
     </section>
-    <p class="reading-mode-note">收藏与掌握标记保存在当前浏览器。在线版与本地离线版的记录分别保存。</p>
+    <section class="reading-mode-card" aria-labelledby="notes-backup-title">
+      <h3 id="notes-backup-title">复盘笔记备份</h3>
+      <p>笔记和粘贴的图片保存在当前浏览器。导出备份可保留全部复盘笔记，也可在另一台设备上导入。</p>
+      <div class="personal-note-actions"><button class="secondary-button" id="personal-notes-export" type="button">导出全部笔记</button><button class="secondary-button" id="personal-notes-import" type="button">导入笔记备份</button></div>
+      <input id="personal-notes-import-file" type="file" accept=".json,application/json" hidden>
+      <p class="reading-mode-note" id="personal-notes-backup-status" role="status" aria-live="polite">导入时保留已有笔记；同一道题内容不同时会提示冲突。</p>
+    </section>
+    <p class="reading-mode-note">收藏、掌握标记和复盘笔记均保存在当前浏览器。本地与在线版分别保存，清除网站数据前请导出笔记备份。</p>
   </dialog>
 
   <dialog class="entry-dialog" id="entry-dialog" aria-labelledby="detail-title">
@@ -122,6 +133,21 @@
           <section class="image-panel" id="image-panel" aria-labelledby="image-panel-title"><h3 id="image-panel-title">题图与解答原图 <span>点击放大</span></h3><div class="image-gallery" id="image-gallery"></div></section>
           <section class="notes-panel" id="notes-panel" aria-labelledby="notes-panel-title">
             <h3 id="notes-panel-title">笔记与解法</h3>
+            <section class="personal-notes" id="personal-notes" aria-labelledby="personal-note-title">
+              <div class="personal-note-heading"><h4 id="personal-note-title">我的复盘笔记</h4><span id="personal-note-status" role="status" aria-live="polite">正在读取…</span></div>
+              <div class="personal-note-tabs" role="tablist" aria-label="复盘笔记显示方式"><button id="personal-note-edit-tab" type="button" role="tab" aria-selected="false" aria-controls="personal-note-editor-panel">写笔记</button><button id="personal-note-preview-tab" type="button" role="tab" aria-selected="true" aria-controls="personal-note-preview">预览</button></div>
+              <div id="personal-note-editor-panel" role="tabpanel" aria-labelledby="personal-note-edit-tab" hidden>
+                <label class="personal-note-label" for="personal-note-editor">记录思路、错因和下次提醒</label>
+                <textarea id="personal-note-editor" rows="8" spellcheck="false" placeholder="## 这次为什么做错&#10;&#10;- 容易漏掉的条件…&#10;&#10;支持 Markdown、$行内公式$ 和 $$独立公式$$。可直接粘贴截图。"></textarea>
+                <div class="personal-note-actions"><button class="secondary-button" id="personal-note-add-image" type="button">插入图片</button><button class="secondary-button" id="personal-note-save" type="button">保存笔记</button><button class="personal-note-text-button" id="personal-note-export-current" type="button">导出本题</button><button class="personal-note-text-button" id="personal-note-reload" type="button" hidden>重新读取已保存内容</button></div>
+                <input id="personal-note-image-file" type="file" accept="image/*" multiple hidden>
+                <p class="personal-note-help">停止输入后自动保存 · Ctrl / ⌘ + S 立即保存</p>
+                <details class="personal-note-help"><summary>Markdown 写法</summary><p><code>**重点**</code> 加粗，<code>- 提醒</code> 列表，<code>&gt; 注意</code> 引用；支持表格、代码块和公式。粘贴图片后可移动整段图片标记来调整位置。</p></details>
+              </div>
+              <div class="note-content personal-note-preview" id="personal-note-preview" role="tabpanel" aria-labelledby="personal-note-preview-tab"></div>
+              <p class="personal-note-error" id="personal-note-error" role="alert" hidden></p>
+              <p class="personal-note-error" id="personal-note-render-error" role="status" hidden></p>
+            </section>
             <p class="original-title" id="original-title" hidden></p>
             <div id="notes-context" hidden></div>
             <div class="correction-note" id="correction-note" hidden><h4>公式核对</h4><div class="note-content" id="correction-content"></div></div>

@@ -1,0 +1,37 @@
+.personal-notes {
+  margin: 0 0 20px;
+  padding: 14px;
+  border: 1px solid #cdddc4;
+  border-radius: 9px;
+  background: #f7faf2;
+  scroll-margin-top: 42px;
+}
+.personal-note-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
+.personal-note-heading h4 { margin: 0; color: #355b3c; font-size: 14px; }
+#personal-note-status { color: #718368; font-size: 11px; }
+#personal-note-status[data-state="error"] { color: #a64232; }
+.personal-note-tabs { display: flex; gap: 4px; margin: 12px 0; padding-bottom: 8px; border-bottom: 1px solid #e0e8d7; }
+.personal-note-tabs button { min-height: 34px; padding: 5px 13px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: #6b7d60; font-size: 12px; }
+.personal-note-tabs button[aria-selected="true"] { border-color: #bcd0ad; background: #e8f1df; color: #345934; font-weight: 600; }
+.personal-note-label { display: block; margin-bottom: 7px; color: #6b7d60; font-size: 12px; }
+#personal-note-editor { display: block; box-sizing: border-box; width: 100%; min-height: 190px; max-height: 65vh; padding: 11px 12px; border: 1px solid #cbd8c0; border-radius: 6px; background: #fffefa; color: #34482f; font: 14px/1.65 ui-monospace, Consolas, monospace; resize: vertical; tab-size: 2; }
+#personal-note-editor:focus { border-color: #648957; outline: 2px solid #dbe8d0; outline-offset: 1px; }
+.personal-note-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 9px; }
+.personal-note-text-button { min-height: 34px; padding: 5px 4px; border: 0; background: transparent; color: #5a784b; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
+.personal-note-help { margin: 8px 0 0; color: #819175; font-size: 11px; line-height: 1.7; }
+.personal-note-help summary { cursor: pointer; }
+.personal-note-help p { margin: 4px 0 0; }
+.personal-note-help code { color: #4f6e41; }
+.personal-note-preview { min-height: 55px; padding: 3px 0; }
+.personal-note-empty { margin: 5px 0 !important; color: #8b9a7e; font-size: 13px; }
+.personal-note-error { margin: 10px 0 0; color: #a64232; font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; }
+.personal-note-preview .personal-math-block { margin: 10px 0; overflow-x: auto; }
+.personal-note-preview img { cursor: zoom-in; }
+.personal-note-preview img.personal-image-expanded { max-width: none; cursor: zoom-out; }
+.personal-note-preview:has(.personal-image-expanded) { overflow-x: auto; }
+.personal-note-missing-image { color: #a64232; }
+@media (max-width: 780px) {
+  .personal-notes { padding: 12px; }
+  #personal-note-editor { font-size: 16px; }
+  .personal-note-tabs button, .personal-note-actions button { min-height: 42px; }
+}

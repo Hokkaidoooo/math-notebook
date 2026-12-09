@@ -45,6 +45,8 @@
   let searchTimer;
   let toastTimer;
   let originalRendered = false;
+  let personalNotes;
+  let entryTransition = false;
   const notices = new Set();
 
   function escapeHtml(value) {
@@ -359,6 +361,12 @@
     if (!entry) return;
     const review = reviewFor(entry.id);
     dom["detail-toolbar"].innerHTML = `<button class="toolbar-button favorite${review.favorite ? " active" : ""}" type="button" data-favorite="${escapeHtml(entry.id)}" aria-pressed="${review.favorite}"${storageAvailable ? "" : " disabled"}><span aria-hidden="true">${review.favorite ? "★" : "☆"}</span>${review.favorite ? "已收藏" : "收藏这条"}</button><button class="toolbar-button${review.mastered ? " active" : ""}" type="button" data-mastered="${escapeHtml(entry.id)}" aria-pressed="${review.mastered}"${storageAvailable ? "" : " disabled"}><span aria-hidden="true">${review.mastered ? "✓" : "○"}</span>${review.mastered ? "已掌握" : "标记已掌握"}</button><span class="detail-image-count">${entry.images.length} 张原图 · ${entry.hasNotes ? "含文字笔记" : "图片记录"}</span>`;
+    const writeNote = document.createElement("button");
+    writeNote.type = "button";
+    writeNote.className = "toolbar-button";
+    writeNote.dataset.writeNote = "";
+    writeNote.textContent = "写复盘";
+    dom["detail-toolbar"].append(writeNote);
   }
 
   function renderDetailPosition() {
@@ -405,7 +413,22 @@
     return heading;
   }
 
-  function openEntry(id) {
+  async function openEntry(id) {
+    if (entryTransition) return;
+    entryTransition = true;
+    try {
+      if (!await personalNotes.flush()) return;
+      renderEntry(id);
+      if (entryMap.has(id)) await personalNotes.open(id);
+    } catch (error) {
+      showNotice(`题目打开失败：${error.message}`);
+      console.error(error);
+    } finally {
+      entryTransition = false;
+    }
+  }
+
+  function renderEntry(id) {
     const entry = entryMap.get(id);
     if (!entry) { showNotice(`找不到编号为 ${id} 的笔记。`); return; }
     currentEntryId = id;
@@ -438,8 +461,12 @@
     if (!dom["entry-dialog"].open) dom["entry-dialog"].showModal();
     syncModalState();
     renderMath(dom["detail-title"].parentElement);
-    renderMath(dom["notes-panel"]);
-    const errors = dom["notes-panel"].querySelectorAll(".katex-error").length;
+    let errors = 0;
+    for (const section of dom["notes-panel"].children) {
+      if (section.id === "personal-notes") continue;
+      renderMath(section);
+      errors += section.querySelectorAll(".katex-error").length;
+    }
     dom["math-notice"].hidden = errors === 0;
     dom["math-notice"].textContent = errors ? `有 ${errors} 处公式无法排版，已保留原式并标红。` : "";
     for (const panel of [dom["detail-scroll"], dom["image-panel"], dom["notes-panel"]]) panel.scrollTop = 0;
@@ -449,6 +476,16 @@
     const index = filteredEntries.findIndex(entry => entry.id === currentEntryId);
     const next = filteredEntries[index + offset];
     if (next) openEntry(next.id);
+  }
+
+  async function closeEntry() {
+    if (entryTransition) return;
+    entryTransition = true;
+    try {
+      if (await personalNotes.flush()) dom["entry-dialog"].close();
+    } finally {
+      entryTransition = false;
+    }
   }
 
   function openImage(entryId, index) {
@@ -578,9 +615,10 @@
       const mastered = event.target.closest("[data-mastered]");
       if (favorite) saveReview(favorite.dataset.favorite, "favorite");
       if (mastered) saveReview(mastered.dataset.mastered, "mastered");
+      if (event.target.closest("[data-write-note]")) personalNotes.focus();
     });
     dom["detail-columns"].addEventListener("click", handleNotebookClick);
-    dom["detail-columns"].addEventListener("error", event => { if (event.target instanceof HTMLImageElement) handleImageError(event.target); }, true);
+    dom["detail-columns"].addEventListener("error", event => { if (event.target instanceof HTMLImageElement && !event.target.closest("#personal-notes")) handleImageError(event.target); }, true);
     dom["zoom-image"].addEventListener("error", event => handleImageError(event.target));
     dom["related-knowledge"].addEventListener("toggle", event => {
       const card = event.target;
@@ -595,7 +633,8 @@
     });
     dom["previous-entry"].addEventListener("click", () => moveEntry(-1));
     dom["next-entry"].addEventListener("click", () => moveEntry(1));
-    byId("close-entry").addEventListener("click", () => dom["entry-dialog"].close());
+    byId("close-entry").addEventListener("click", closeEntry);
+    dom["entry-dialog"].addEventListener("cancel", event => { event.preventDefault(); void closeEntry(); });
     byId("close-image").addEventListener("click", () => dom["image-dialog"].close());
     dom["image-zoom-toggle"].addEventListener("click", () => setImageZoom(!dom["zoom-image"].classList.contains("natural-size")));
     dom["reading-options"].addEventListener("click", () => {
@@ -604,7 +643,11 @@
       syncModalState();
     });
     for (const dialog of DIALOG_IDS.map(id => dom[id])) {
-      dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
+      dialog.addEventListener("click", event => {
+        if (event.target !== dialog) return;
+        if (dialog === dom["entry-dialog"]) void closeEntry();
+        else dialog.close();
+      });
       dialog.addEventListener("close", () => { if (dialog === dom["entry-dialog"]) currentEntryId = ""; syncModalState(); });
     }
     dom["sidebar-toggle"].addEventListener("click", () => {
@@ -631,13 +674,14 @@
       sourceMap = new Map(data.sources.map(source => [source.id, source]));
       topicMap = new Map(data.topics.map(topic => [topic.id, topic]));
       entryMap = new Map(data.entries.map(entry => [entry.id, entry]));
+      personalNotes = window.MathNotebookPersonalNotes.create({ entries: data.entries });
       searchIndex = makeSearchIndex();
       readReviewRecords();
       renderNavigation();
       renderSources();
       bindEvents();
       updateResults();
-      dom["page-footer"].textContent = `收藏与掌握记录保存在当前浏览器中。${data.stats.missingImages > 0 ? `有 ${data.stats.missingImages} 张原图尚未保存在本地。` : ""}`;
+      dom["page-footer"].textContent = `收藏、掌握记录与复盘笔记保存在当前浏览器中，可在阅读方式中导出笔记备份。${data.stats.missingImages > 0 ? `有 ${data.stats.missingImages} 张原图尚未保存在本地。` : ""}`;
     } catch (error) {
       dom["result-count"].textContent = "笔记读取失败";
       showNotice(error.message);
